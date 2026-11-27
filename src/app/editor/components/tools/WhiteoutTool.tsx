@@ -35,7 +35,7 @@ export function WhiteoutTool({
       <span className="h-5 w-px shrink-0 bg-slate-200" />
 
       <span className="shrink-0 rounded-xl bg-white px-2.5 py-1 text-[11px] font-black text-slate-500 ring-1 ring-slate-200">
-        Covers PDF content with white overlay
+        Covers only. Hidden text stays in the file
       </span>
     </>
   );

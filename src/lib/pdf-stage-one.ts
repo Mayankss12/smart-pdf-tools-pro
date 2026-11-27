@@ -1,6 +1,9 @@
 import {
+  PDFDict,
   PDFDocument,
+  PDFName,
   PDFRef,
+  PDFStream,
   StandardFonts,
   degrees,
   rgb,
@@ -9,6 +12,10 @@ import {
 
 import { createPdfFileName } from "@/lib/pdf-engine";
 import { copyPdfOutlines } from "@/lib/pdf-outline";
+import {
+  removeDataFromDroppedPages,
+  removeUnreachableObjects,
+} from "@/lib/pdf-prune";
 
 export const STAGE_ONE_MAX_FILE_SIZE_MB = 100;
 export const STAGE_ONE_BATCH_MAX_FILES = 20;
@@ -74,7 +81,20 @@ export async function updatePdfMetadata(
 ) {
   const document = await PDFDocument.load(input, { updateMetadata: false });
 
+  // The XMP packet repeats title and author, so an old copy must not survive.
+  const xmp = document.catalog.get(PDFName.of("Metadata"));
+  if (xmp instanceof PDFRef) document.context.delete(xmp);
+  document.catalog.delete(PDFName.of("Metadata"));
+
   if (update.clearAll) {
+    // Pages and images can carry their own XMP packets.
+    for (const [, object] of document.context.enumerateIndirectObjects()) {
+      const dict = object instanceof PDFStream ? object.dict : object;
+      if (!(dict instanceof PDFDict)) continue;
+      const own = dict.get(PDFName.of("Metadata"));
+      if (own instanceof PDFRef) document.context.delete(own);
+      dict.delete(PDFName.of("Metadata"));
+    }
     const info = document.context.trailerInfo.Info;
     if (info instanceof PDFRef) document.context.delete(info);
     delete document.context.trailerInfo.Info;
@@ -94,6 +114,7 @@ export async function updatePdfMetadata(
     document.setModificationDate(new Date());
   }
 
+  removeUnreachableObjects(document);
   return document.save({ useObjectStreams: true });
 }
 
@@ -225,6 +246,7 @@ export async function splitPdfByApproximateSize(
     const copied = await output.copyPages(source, [...indices]);
     copied.forEach((page) => output.addPage(page));
     copyPdfOutlines(output, [{ source, sourcePageIndices: indices, copiedPages: copied }]);
+    await removeDataFromDroppedPages(output);
     return output.save({ useObjectStreams: true });
   }
 
@@ -263,6 +285,7 @@ export async function splitPdfAtPages(
     const pages = await output.copyPages(source, pageIndices);
     pages.forEach((page) => output.addPage(page));
     copyPdfOutlines(output, [{ source, sourcePageIndices: pageIndices, copiedPages: pages }]);
+    await removeDataFromDroppedPages(output);
     outputs.push(await output.save({ useObjectStreams: true }));
   }
 

@@ -171,7 +171,7 @@ export function ExistingTextEditLayer({
             height: `${Math.max(item.heightPercent, 0.8)}%`,
           }}
           aria-label={`Edit existing text: ${item.text}`}
-          title="Click to edit existing PDF text"
+          title="Cover and replace this text. The original stays in the file."
         />
       ))}
 
@@ -179,7 +179,7 @@ export function ExistingTextEditLayer({
         <div className="pointer-events-none absolute inset-x-0 top-4 z-[26] flex justify-center">
           <span className="rounded-full bg-slate-900/85 px-4 py-1.5 text-xs font-black text-white shadow-lg">
             {availableItems.length > 0
-              ? "Click existing text to edit · drag blank area to add text"
+              ? "Click text to cover and replace it · drag blank area to add text"
               : "No editable text detected — drag blank area to add text"}
           </span>
         </div>

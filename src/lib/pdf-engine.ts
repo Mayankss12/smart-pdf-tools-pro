@@ -5,6 +5,7 @@ import {
 } from "@/lib/pdf-document-safety";
 import { PdfEngineError } from "@/lib/pdf-errors";
 import { copyPdfOutlines, type PdfOutlineCopySource } from "@/lib/pdf-outline";
+import { removeDataFromDroppedPages } from "@/lib/pdf-prune";
 
 export { PdfEngineError } from "@/lib/pdf-errors";
 export type { PdfEngineErrorCode } from "@/lib/pdf-errors";
@@ -266,6 +267,7 @@ export async function splitPdfIntoGroups(
 
     copiedPages.forEach((page) => outputPdf.addPage(page));
     copyPdfOutlines(outputPdf, [{ source: sourcePdf, sourcePageIndices, copiedPages }]);
+    await removeDataFromDroppedPages(outputPdf);
 
     results.push(
       await savePdfResult(

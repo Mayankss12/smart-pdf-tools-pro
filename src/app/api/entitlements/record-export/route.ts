@@ -28,7 +28,9 @@ import {
   getNetworkIdentity,
   getNetworkIdentitySecret,
 } from "@/lib/network-identity";
+import { isAnonymousId } from "@/lib/anonymous-identity";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { normalizeToolKey } from "@/lib/usage-input";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   consumeExport,
@@ -45,10 +47,6 @@ type DailyUsageRow = {
   blocked_exports_count: number;
 };
 
-function isAnonymousId(value: unknown) {
-  return typeof value === "string" && /^anon_[a-zA-Z0-9._-]+$/.test(value);
-}
-
 function getTodayDateKey() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -59,16 +57,6 @@ function normalizeExportKind(value: unknown): ExportKind {
   }
 
   return "clean";
-}
-
-function normalizeToolKey(value: unknown) {
-  if (typeof value !== "string") {
-    return "unknown";
-  }
-
-  const cleaned = value.trim().toLowerCase();
-
-  return cleaned || "unknown";
 }
 
 async function readRequestBody(request: Request) {

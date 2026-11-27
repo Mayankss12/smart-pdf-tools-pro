@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFName, PDFString, StandardFonts } from "pdf-lib";
 
 import { canUseToolByTier } from "../src/lib/entitlements.ts";
 import { compareTextContent } from "../src/lib/pdf-compare-engine.ts";
@@ -62,6 +62,29 @@ assert.equal(preparedDocument.getAuthor(), "PDFMantra");
 const preparedReport = await inspectPdfaReadiness(preparedBytes);
 assert.equal(preparedReport.certificationRequired, true);
 assert.equal(preparedReport.declaredPart, null, "Preparation must not add a false PDF/A declaration.");
+assert.equal(
+  preparedDocument.catalog.get(PDFName.of("MarkInfo")),
+  undefined,
+  "Preparation must not claim the file is tagged when it has no structure tree.",
+);
+
+// Active content inside compressed object streams must still be reported.
+const scriptedDocument = await PDFDocument.create();
+scriptedDocument.addPage([612, 792]);
+scriptedDocument.catalog.set(
+  PDFName.of("OpenAction"),
+  scriptedDocument.context.register(
+    scriptedDocument.context.obj({ S: "JavaScript", JS: PDFString.of("app.alert(1)") }),
+  ),
+);
+const scriptedReport = await inspectPdfaReadiness(
+  await scriptedDocument.save({ useObjectStreams: true }),
+);
+assert.equal(
+  scriptedReport.checks.find((check) => check.id === "active-content")?.status,
+  "fail",
+  "Compressed JavaScript must not pass the preflight.",
+);
 
 const formDocument = await PDFDocument.create();
 formDocument.addPage([612, 792]);

@@ -64,7 +64,15 @@ function marker(source: string, patterns: readonly RegExp[]) {
 
 export async function inspectPdfaReadiness(bytes: Uint8Array): Promise<PdfaReport> {
   const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
-  const source = sourceText(bytes);
+  // Objects can sit inside compressed object streams, where a byte search cannot
+  // see them, so an uncompressed copy is searched as well as the original.
+  const unpacked = await (await PDFDocument.load(bytes, { updateMetadata: false })).save({
+    useObjectStreams: false,
+    addDefaultPage: false,
+    updateFieldAppearances: false,
+  });
+  const source = `${sourceText(bytes)}
+${sourceText(unpacked)}`;
   const declaredPart = xmpValue(source, "pdfaid:part");
   const declaredConformance = xmpValue(source, "pdfaid:conformance");
   const hasMetadata = Boolean(pdf.catalog.get(PDFName.of("Metadata"))) || /pdfaid:/i.test(source);
@@ -162,7 +170,6 @@ export async function preparePdfForArchival(
   pdf.catalog.delete(PDFName.of("OpenAction"));
   pdf.catalog.delete(PDFName.of("AA"));
   pdf.catalog.delete(PDFName.of("Collection"));
-  pdf.catalog.set(PDFName.of("MarkInfo"), pdf.context.obj({ Marked: true }));
   pdf.catalog.set(PDFName.of("Lang"), PDFString.of((options.language || "en-US").slice(0, 35)));
   pdf.setTitle((options.title || pdf.getTitle() || "Archived PDF").slice(0, 512));
   pdf.setAuthor((options.author || pdf.getAuthor() || "PDFMantra user").slice(0, 256));

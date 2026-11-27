@@ -89,7 +89,7 @@ export async function permanentlyRedactPdf({
     output.setProducer("PDFMantra permanent redaction");
     output.setCreator("PDFMantra");
     output.setModificationDate(new Date());
-    onProgress?.(90, "Verifying flattened redacted output…");
+    onProgress?.(90, "Saving the flattened redacted file…");
     return output.save({ useObjectStreams: true });
   } finally {
     await loadingTask.destroy();

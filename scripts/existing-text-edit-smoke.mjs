@@ -90,7 +90,7 @@ assert.match(layerSource, /data-existing-text-edit-target/);
 assert.match(layerSource, /data-existing-text-source-mask/);
 assert.match(layerSource, /getExistingTextEditSource\(item, unscaledPage\)/);
 assert.match(layerSource, /editor\.setActiveTool\("select"\)/);
-assert.match(layerSource, /Click existing text to edit/);
+assert.match(layerSource, /Click text to cover and replace it/);
 assert.match(portalSource, /createPortal/);
 assert.match(portalSource, /canvas\.block\.bg-white/);
 assert.match(portalSource, /ResizeObserver/);
