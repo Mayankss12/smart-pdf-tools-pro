@@ -81,7 +81,7 @@ export function PdfRedactToolClient() {
       const entitlement = await recordExport({ toolKey: "redact", exportKind: "clean" });
       if (!entitlement.allowed) throw new Error(getExportDenialMessage(entitlement));
       downloadBlob(new Blob([output as BlobPart], { type: "application/pdf" }), stageOneOutputName("redacted", file.name));
-      setProgress(100); setStatus("Redacted PDF flattened, verified, and downloaded.");
+      setProgress(100); setStatus("Redacted PDF flattened and downloaded. Open it and check it before sharing.");
     } catch (reason) { setError(true); setStatus(reason instanceof Error ? reason.message : "Redaction failed."); }
     finally { setBusy(false); }
   }

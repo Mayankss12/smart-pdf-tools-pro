@@ -12,8 +12,9 @@ function createAnonymousId() {
   return createFallbackId();
 }
 
-export function isAnonymousId(value: string | null | undefined) {
-  return typeof value === "string" && /^anon_[a-zA-Z0-9._-]+$/.test(value);
+// The server stores this id, so its length is bounded.
+export function isAnonymousId(value: unknown): value is string {
+  return typeof value === "string" && /^anon_[a-zA-Z0-9._-]{1,64}$/.test(value);
 }
 
 export function getAnonymousId() {

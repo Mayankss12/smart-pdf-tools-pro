@@ -28,6 +28,7 @@ import {
   getNetworkIdentity,
   getNetworkIdentitySecret,
 } from "@/lib/network-identity";
+import { isAnonymousId } from "@/lib/anonymous-identity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -46,10 +47,6 @@ type StatusPayload = ExportStatusFields & {
   isUnlimited: boolean;
   planLabel: string;
 };
-
-function isAnonymousId(value: string | null) {
-  return typeof value === "string" && /^anon_[a-zA-Z0-9._-]+$/.test(value);
-}
 
 function createResponse(
   request: Request,

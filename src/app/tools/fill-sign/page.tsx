@@ -1955,7 +1955,7 @@ export default function FillSignPage() {
                   Fill & Sign PDF
                 </div>
                 <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--text-secondary)]">
-                  Add text, signatures, dates, marks, whiteout blocks, and images directly on your PDF.
+                  Add text, signatures, dates, marks, whiteout blocks, and images directly on your PDF. Whiteout only covers content; use Redact to remove private information.
                 </p>
               </div>
             </div>

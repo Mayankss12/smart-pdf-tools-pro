@@ -53,6 +53,7 @@ export async function collectOperationalHealth(
     failedJobs,
     lockedOtp,
     clientErrors,
+    usageWindows,
   ] = await Promise.all([
     getGlobalWorkspaceStorageUsage(admin).then(
       (value) => ({ value, error: null }),
@@ -82,7 +83,20 @@ export async function collectOperationalHealth(
       .select("id", { count: "exact", head: true })
       .neq("event_type", "web-vital")
       .gte("created_at", since24h),
+    // Every export for visitors and free accounts is counted here. A real read
+    // (not a count-only request) so a missing table or column reports an error.
+    admin
+      .from("usage_windows")
+      .select("id,day_window_started_at,day_exports_used")
+      .limit(1),
   ]);
+
+  if (usageWindows.error) {
+    console.error("Health check cannot read table usage_windows", {
+      code: usageWindows.error.code,
+      message: usageWindows.error.message,
+    });
+  }
 
   const schemaConfigured =
     !storage.error &&
@@ -90,7 +104,8 @@ export async function collectOperationalHealth(
     !failedUploads.error &&
     !failedJobs.error &&
     !lockedOtp.error &&
-    !clientErrors.error;
+    !clientErrors.error &&
+    !usageWindows.error;
   const metrics: OperationalMetrics = {
     schemaConfigured,
     storageBytes: storage.value,

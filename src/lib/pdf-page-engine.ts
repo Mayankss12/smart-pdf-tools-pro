@@ -9,6 +9,7 @@ import {
 } from "@/lib/pdf-engine";
 import { copyPdfDocumentMetadata } from "@/lib/pdf-document-safety";
 import { copyPdfOutlines } from "@/lib/pdf-outline";
+import { removeDataFromDroppedPages } from "@/lib/pdf-prune";
 
 async function copyPagesWithOutline(
   sourcePdf: PDFDocument,
@@ -19,6 +20,7 @@ async function copyPagesWithOutline(
   const copiedPages = await outputPdf.copyPages(sourcePdf, sourcePageIndices);
   copiedPages.forEach((page) => outputPdf.addPage(page));
   copyPdfOutlines(outputPdf, [{ source: sourcePdf, sourcePageIndices, copiedPages }]);
+  await removeDataFromDroppedPages(outputPdf);
   return outputPdf;
 }
 

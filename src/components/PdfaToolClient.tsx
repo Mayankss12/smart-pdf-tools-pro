@@ -89,7 +89,7 @@ export function PdfaToolClient() {
   async function prepare() {
     if (!file || !bytesRef.current || busy) return;
     setBusy(true);
-    setStatus("Removing active-content entries and normalizing archival metadata…");
+    setStatus("Removing document-level scripts and open actions, and updating document details…");
     try {
       const prepared = await prepareEntitledExport({
         toolKey: "pdfa",
@@ -105,7 +105,7 @@ export function PdfaToolClient() {
         `PDFMantra-archive-prepared-${safeFileBaseName(file.name)}.pdf`,
       );
       setReport(await inspectPdfaReadiness(prepared.output));
-      setStatus("Prepared PDF downloaded. It is not labelled or certified as PDF/A; validate it with an ISO-conformance validator before regulated archiving.");
+      setStatus("Prepared PDF downloaded. Link scripts and attachment data may remain. It is not PDF/A certified; validate it with an ISO-conformance validator before regulated archiving.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Unable to prepare this PDF.");
     } finally {
@@ -132,7 +132,7 @@ export function PdfaToolClient() {
             <div>
               <p className="text-xs font-black uppercase tracking-[0.14em] text-violet-700">Archival readiness</p>
               <h1 className="mt-1 text-3xl font-black">PDF/A Preflight &amp; Preparation</h1>
-              <p className="mt-2 text-sm font-semibold text-slate-600 sm:text-base">Run a real local preflight, download its report, and prepare a safer archival copy.</p>
+              <p className="mt-2 text-sm font-semibold text-slate-600 sm:text-base">Run a real local preflight, download its report, and prepare a copy for archiving. This is not a PDF/A conversion.</p>
             </div>
           </header>
 
@@ -178,7 +178,7 @@ export function PdfaToolClient() {
                 <button type="button" onClick={downloadReport} disabled={!report} className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 text-sm font-black text-violet-700 disabled:opacity-40"><FileJson2 size={17} /> Download report</button>
                 <hr className="my-5 border-slate-200" />
                 <h3 className="font-black">Prepare archival copy</h3>
-                <p className="mt-2 text-xs font-semibold leading-5 text-slate-500">Removes catalog JavaScript, launch actions, attachments, and portfolio entries; adds language and normalized metadata. It does not falsely label the file as PDF/A.</p>
+                <p className="mt-2 text-xs font-semibold leading-5 text-slate-500">Removes document-level JavaScript, open actions, and the attachment and portfolio lists; sets language and document details. Scripts on links and the stored attachment data may remain. The file is not converted to or labelled as PDF/A.</p>
                 <label className="mt-4 block text-xs font-black text-slate-600">Title<input value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1 h-11 w-full rounded-xl border px-3 text-sm" /></label>
                 <label className="mt-3 block text-xs font-black text-slate-600">Author<input value={author} onChange={(event) => setAuthor(event.target.value)} className="mt-1 h-11 w-full rounded-xl border px-3 text-sm" /></label>
                 <label className="mt-3 block text-xs font-black text-slate-600">Document language<input value={language} onChange={(event) => setLanguage(event.target.value)} className="mt-1 h-11 w-full rounded-xl border px-3 text-sm" placeholder="en-US" /></label>

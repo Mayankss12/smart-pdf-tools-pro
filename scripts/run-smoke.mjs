@@ -16,6 +16,7 @@ const suites = [
   "existing-text-edit-smoke.mjs",
   "export-entitlement-smoke.mjs",
   "export-windows-smoke.mjs",
+  "health-usage-table-smoke.mjs",
   "fill-sign-media-aspect-smoke.mjs",
   "fill-sign-smoke.mjs",
   "fill-sign-selection-smoke.mjs",
@@ -28,6 +29,7 @@ const suites = [
   "pdf-fidelity-smoke.mjs",
   "pdf-rebuild-safety-smoke.mjs",
   "pdf-security-smoke.mjs",
+  "removed-content-leak-smoke.mjs",
   "production-assurance-smoke.mjs",
   "pdf-to-images-smoke.mjs",
   "pro-comparison-smoke.mjs",
@@ -38,6 +40,7 @@ const suites = [
   "stage-two-platform-smoke.mjs",
   "stamp-workflow-smoke.mjs",
   "text-to-pdf-unicode-smoke.mjs",
+  "usage-input-smoke.mjs",
   "verified-bugs-smoke.mjs",
   "workspace-versioning-smoke.mjs",
 ];
