@@ -35,10 +35,14 @@ assert.match(sources.callback, /sameSite: "lax"/);
 assert.match(sources.authActions, /callbackUrl\.searchParams\.set\("flow", "password-recovery"\)/);
 assert.match(sources.authActions, /callbackUrl\.searchParams\.set\("next", "\/reset-password"\)/);
 assert.ok(
-  sources.authActions.indexOf("isPasswordRecoveryMarker") <
-    sources.authActions.indexOf("supabase.auth.updateUser"),
-  "Password changes must require a recovery marker before updating auth",
+  sources.authActions.lastIndexOf("verifyPasswordRecoveryMarker") > 0 &&
+    sources.authActions.lastIndexOf("verifyPasswordRecoveryMarker") <
+      sources.authActions.indexOf("supabase.auth.updateUser"),
+  "Password changes must require a signed recovery marker before updating auth",
 );
+// Logging out must not sign the user out on their other devices.
+assert.match(sources.logoutRoute, /signOut\(\{ scope: "local" \}\)/);
+assert.match(sources.authActions, /signOut\(\{ scope: "local" \}\)/);
 assert.match(sources.authActions, /cookieStore\.delete\(PASSWORD_RECOVERY_COOKIE\)/);
 assert.match(sources.resetPage, /recoveryMarked/);
 assert.match(sources.resetPage, /supabase\.auth\.getUser/);

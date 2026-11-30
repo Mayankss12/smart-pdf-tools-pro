@@ -7,12 +7,14 @@ import { CheckCircle2 } from "lucide-react";
 import { forgotPasswordAction, type ActionResult } from "@/app/actions/auth";
 import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 export function ForgotPasswordForm() {
   const [state, action, isPending] = useActionState<ActionResult | null, FormData>(
     forgotPasswordAction,
     null,
   );
+  const submit = useFormSubmitWithoutReset(action);
 
   if (state?.success) {
     return (
@@ -41,7 +43,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <AuthInput
         name="email"
         label="Email address"

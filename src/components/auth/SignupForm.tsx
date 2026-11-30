@@ -8,6 +8,7 @@ import { AlertCircle } from "lucide-react";
 import { signupAction, type ActionResult } from "@/app/actions/auth";
 import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 export function SignupForm() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export function SignupForm() {
     signupAction,
     null,
   );
+  const submit = useFormSubmitWithoutReset(action);
 
   useEffect(() => {
     if (state?.success) {
@@ -33,7 +35,7 @@ export function SignupForm() {
   }, [state, router]);
 
   return (
-    <form action={action} className="space-y-3.5">
+    <form action={action} onSubmit={submit} className="space-y-3.5">
       <AuthInput
         name="fullName"
         label="Full name"

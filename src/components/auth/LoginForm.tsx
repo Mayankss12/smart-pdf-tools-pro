@@ -2,32 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useActionState, useEffect } from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
 
-import { loginVerifyPasswordAction, type ActionResult } from "@/app/actions/auth";
+import {
+  loginWithPasswordAction,
+  requestLoginCodeAction,
+  type ActionResult,
+} from "@/app/actions/auth";
+import { getSafeAuthRedirectPath } from "@/lib/auth/otp-flow";
 import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
-
-function getSafeRedirectPath(value: string | null): string {
-  const rawValue = value?.trim() ?? "";
-
-  if (!rawValue || !rawValue.startsWith("/") || rawValue.startsWith("//")) {
-    return "/dashboard";
-  }
-
-  const blockedPrefixes = ["/login", "/signup", "/logout", "/auth"];
-
-  if (
-    blockedPrefixes.some(
-      (prefix) => rawValue === prefix || rawValue.startsWith(`${prefix}/`),
-    )
-  ) {
-    return "/dashboard";
-  }
-
-  return rawValue;
-}
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 export function LoginForm() {
   const router = useRouter();
@@ -35,26 +21,46 @@ export function LoginForm() {
 
   const accountCreated = searchParams.get("message") === "account-created";
   const passwordReset = searchParams.get("message") === "password-reset";
-  const redirectTo = getSafeRedirectPath(
+  const redirectTo = getSafeAuthRedirectPath(
     searchParams.get("redirectTo") ?? searchParams.get("next"),
   );
 
-  const [state, action, isPending] = useActionState<ActionResult | null, FormData>(
-    loginVerifyPasswordAction,
-    null,
-  );
+  const [passwordState, passwordAction, isSigningIn] = useActionState<
+    ActionResult | null,
+    FormData
+  >(loginWithPasswordAction, null);
+  const [codeState, codeAction, isSendingCode] = useActionState<
+    ActionResult | null,
+    FormData
+  >(requestLoginCodeAction, null);
+  // Only the answer to the most recent button press is shown.
+  const [method, setMethod] = useState<"password" | "code">("password");
+  const state = method === "password" ? passwordState : codeState;
+  const isPending = isSigningIn || isSendingCode;
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const submitPassword = useFormSubmitWithoutReset(passwordAction);
+
+  function requestCode() {
+    if (!formRef.current || isPending) return;
+    const data = new FormData(formRef.current);
+    setMethod("code");
+    startTransition(() => codeAction(data));
+  }
 
   useEffect(() => {
-    if (state?.success && state.message) {
+    if (codeState?.success && codeState.email) {
       const params = new URLSearchParams({
-        email: state.message,
+        email: codeState.email,
         redirectTo,
+        wait: String(codeState.waitSeconds ?? 60),
       });
 
       router.push(`/login/verify-otp?${params.toString()}`);
-      return;
     }
+  }, [codeState, router, redirectTo]);
 
+  useEffect(() => {
     if (state?.success === false) {
       window.requestAnimationFrame(() => {
         document
@@ -62,10 +68,20 @@ export function LoginForm() {
           ?.focus();
       });
     }
-  }, [state, router, redirectTo]);
+  }, [state]);
 
   return (
-    <form action={action} className="space-y-4">
+    <form
+      ref={formRef}
+      action={passwordAction}
+      onSubmit={(event) => {
+        setMethod("password");
+        submitPassword(event);
+      }}
+      className="space-y-4"
+    >
+      <input type="hidden" name="redirectTo" value={redirectTo} />
+
       {accountCreated ? (
         <div
           role="status"
@@ -122,23 +138,32 @@ export function LoginForm() {
           className="flex gap-3 rounded-[14px] border border-red-200 bg-red-50 px-3.5 py-3 text-sm font-medium leading-6 text-red-700 outline-none focus:ring-4 focus:ring-red-100"
         >
           <AlertCircle className="mt-0.5 shrink-0" size={17} />
-          <div>
-            <p>{state.error}</p>
-            <p className="mt-1 text-xs text-red-600/80">
-              Signed up previously?{" "}
-              <Link href="/forgot-password" className="font-semibold underline">
-                Use Forgot Password to set your password.
-              </Link>
-            </p>
-          </div>
+          <p>{state.error}</p>
         </div>
       ) : null}
 
-      <AuthButton
-        isPending={isPending}
-        label="Send verification code"
-        pendingLabel="Checking password"
-      />
+      <AuthButton isPending={isSigningIn} label="Sign in" pendingLabel="Signing in" />
+
+      <div className="flex items-center gap-3 text-xs font-semibold text-slate-400">
+        <span className="h-px flex-1 bg-slate-200" />
+        or
+        <span className="h-px flex-1 bg-slate-200" />
+      </div>
+
+      <button
+        type="button"
+        onClick={requestCode}
+        disabled={isPending}
+        aria-busy={isSendingCode}
+        className="inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[14px] border border-violet-200 bg-white px-5 py-3 text-sm font-bold text-violet-700 outline-none transition hover:border-violet-400 hover:bg-violet-50 focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+      >
+        {isSendingCode ? (
+          <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" size={18} />
+        ) : (
+          <Mail aria-hidden="true" size={18} />
+        )}
+        {isSendingCode ? "Sending code" : "Email me a code instead"}
+      </button>
     </form>
   );
 }

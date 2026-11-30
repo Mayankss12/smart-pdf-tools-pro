@@ -4,6 +4,7 @@ const suites = [
   "admin-console-smoke.mjs",
   "account-recovery-smoke.mjs",
   "auth-ui-smoke.mjs",
+  "auth-login-smoke.mjs",
   "auth-otp-smoke.mjs",
   "compression-smoke.mjs",
   "conversion-platform-smoke.mjs",

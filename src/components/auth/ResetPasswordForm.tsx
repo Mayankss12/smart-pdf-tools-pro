@@ -6,6 +6,7 @@ import { useActionState, useEffect } from "react";
 import { resetPasswordAction, type ActionResult } from "@/app/actions/auth";
 import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -13,6 +14,7 @@ export function ResetPasswordForm() {
     resetPasswordAction,
     null,
   );
+  const submit = useFormSubmitWithoutReset(action);
 
   useEffect(() => {
     if (state?.success) {
@@ -41,7 +43,7 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <AuthInput
         name="password"
         label="New password"

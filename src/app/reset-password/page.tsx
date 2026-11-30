@@ -5,8 +5,9 @@ import { cookies } from "next/headers";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import {
-  isPasswordRecoveryMarker,
+  getPasswordRecoverySecret,
   PASSWORD_RECOVERY_COOKIE,
+  verifyPasswordRecoveryMarker,
 } from "@/lib/auth/password-recovery";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -18,11 +19,18 @@ export const dynamic = "force-dynamic";
 
 export default async function ResetPasswordPage() {
   const cookieStore = await cookies();
-  const recoveryMarked = isPasswordRecoveryMarker(
-    cookieStore.get(PASSWORD_RECOVERY_COOKIE)?.value,
-  );
   const supabase = await createSupabaseServerClient();
   const user = supabase ? (await supabase.auth.getUser()).data.user : null;
+  const secret = getPasswordRecoverySecret();
+  const recoveryMarked = Boolean(
+    user &&
+      secret &&
+      verifyPasswordRecoveryMarker({
+        value: cookieStore.get(PASSWORD_RECOVERY_COOKIE)?.value,
+        userId: user.id,
+        secret,
+      }),
+  );
 
   if (!recoveryMarked || !user) {
     return (

@@ -246,7 +246,11 @@ assert.match(routeSource, /response\.cookies\.set/);
 assert.match(routeSource, /verifyOtpSessionFlow/);
 assert.match(routeSource, /type:\s*"email"/);
 assert.match(actionsSource, /normalizeAuthEmail/);
-assert.match(actionsSource, /shouldCreateUser:\s*false/);
+assert.match(actionsSource, /requestLoginCodeFlow/);
+assert.match(
+  await readFile(new URL("../src/lib/auth/login-flow.ts", import.meta.url), "utf8"),
+  /shouldCreateUser:\s*false/,
+);
 
 console.log(
   JSON.stringify({

@@ -6,19 +6,23 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import {
+  requestLoginCodeFlow,
+  signInWithPasswordFlow,
+} from "@/lib/auth/login-flow";
+import {
   getSafeAuthRedirectPath,
   normalizeAuthEmail,
-  normalizeOtpToken,
 } from "@/lib/auth/otp-flow";
 import {
-  isPasswordRecoveryMarker,
+  getPasswordRecoverySecret,
   PASSWORD_RECOVERY_COOKIE,
+  verifyPasswordRecoveryMarker,
 } from "@/lib/auth/password-recovery";
 import { getSiteUrl } from "@/lib/site-url";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type ActionResult =
-  | { success: true; message?: string }
+  | { success: true; message?: string; email?: string; waitSeconds?: number }
   | { success: false; error: string; field?: string };
 
 const signupSchema = z
@@ -39,18 +43,9 @@ const signupSchema = z
     path: ["confirmPassword"],
   });
 
-const loginStep1Schema = z.object({
+const passwordLoginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(1, "Password is required"),
-});
-
-const otpSchema = z.object({
-  email: z.string().email(),
-  token: z
-    .string()
-    .length(6, "OTP must be 6 digits")
-    .regex(/^\d+$/, "OTP must contain only digits"),
-  redirectTo: z.string().optional(),
 });
 
 const resetPasswordSchema = z
@@ -62,6 +57,13 @@ const resetPasswordSchema = z
     message: "Passwords do not match",
     path: ["confirmPassword"],
   });
+
+// Only the error's type is logged: messages can repeat what the user typed.
+function logActionFailure(step: string, error: unknown) {
+  console.error(`Auth action failed: ${step}`, {
+    name: error instanceof Error ? error.name : typeof error,
+  });
+}
 
 function getFirstValidationError(error: z.ZodError): { message: string; field?: string } {
   const firstError = error.errors[0];
@@ -139,157 +141,71 @@ export async function signupAction(
   }
 }
 
-export async function loginVerifyPasswordAction(
+export async function loginWithPasswordAction(
   _prevState: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const raw = {
+  const parsed = passwordLoginSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
-  };
-
-  const parsed = loginStep1Schema.safeParse(raw);
+  });
 
   if (!parsed.success) {
     const firstError = getFirstValidationError(parsed.error);
     return { success: false, error: firstError.message, field: firstError.field };
   }
 
-  const email = normalizeAuthEmail(parsed.data.email);
-  const { password } = parsed.data;
+  const redirectTo = getSafeAuthRedirectPath(formData.get("redirectTo"));
 
   try {
     const supabase = await getConfiguredServerClient();
-
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+    const result = await signInWithPasswordFlow(supabase.auth, {
+      email: normalizeAuthEmail(parsed.data.email),
+      password: parsed.data.password,
     });
 
-    if (signInError) {
-      return {
-        success: false,
-        error: "Invalid email or password. If you signed up without a password, use Forgot Password.",
-      };
+    if (result.ok === false) {
+      return { success: false, error: result.error };
     }
 
-    await supabase.auth.signOut();
-
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      email,
-      options: {
-        shouldCreateUser: false,
-      },
-    });
-
-    if (otpError) {
-      if (otpError.message.toLowerCase().includes("rate limit")) {
-        return { success: false, error: "Too many attempts. Please wait a few minutes before trying again." };
-      }
-
-      return { success: false, error: "Failed to send verification code. Please try again." };
-    }
-
-    return { success: true, message: email };
-  } catch {
-    return { success: false, error: "Authentication service is not configured yet." };
+    revalidatePath("/", "layout");
+  } catch (error) {
+    logActionFailure("password sign-in", error);
+    return { success: false, error: "Sign-in is not available right now. Please try again." };
   }
+
+  // redirect() works by throwing, so it stays outside the try block.
+  redirect(redirectTo);
 }
 
-export async function verifyOtpAction(
-  _prevState: ActionResult | null,
-  formData: FormData,
-): Promise<ActionResult> {
-  const emailValue = formData.get("email");
-  const tokenValue = formData.get("token");
-  const raw = {
-    email:
-      typeof emailValue === "string" ? normalizeAuthEmail(emailValue) : emailValue,
-    token:
-      typeof tokenValue === "string" ? normalizeOtpToken(tokenValue) : tokenValue,
-    redirectTo: formData.get("redirectTo") || undefined,
-  };
-
-  const parsed = otpSchema.safeParse(raw);
-
-  if (!parsed.success) {
-    const firstError = getFirstValidationError(parsed.error);
-    return { success: false, error: firstError.message, field: firstError.field };
-  }
-
-  const { email, token, redirectTo } = parsed.data;
-  const safeRedirectTo = getSafeAuthRedirectPath(redirectTo);
-
-  try {
-    const supabase = await getConfiguredServerClient();
-
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: "email",
-    });
-
-    if (error) {
-      const lowerMessage = error.message.toLowerCase();
-
-      if (error.code === "otp_expired") {
-        return {
-          success: false,
-          error: "This verification code has expired. Request a new code and try again.",
-        };
-      }
-
-      if (lowerMessage.includes("invalid") || lowerMessage.includes("incorrect")) {
-        return {
-          success: false,
-          error: "The verification code is incorrect. Please check the code and try again.",
-        };
-      }
-
-      return { success: false, error: "Verification failed. Please try again." };
-    }
-
-    if (!data.session || !data.user || normalizeAuthEmail(data.user.email ?? "") !== email) {
-      return { success: false, error: "Verification failed. Please try again." };
-    }
-
-    revalidatePath(safeRedirectTo);
-  } catch {
-    return { success: false, error: "Authentication service is not configured yet." };
-  }
-
-  redirect(safeRedirectTo);
-}
-
-export async function resendOtpAction(
+// Sends the first code and every resend.
+export async function requestLoginCodeAction(
   _prevState: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
   const email = normalizeAuthEmail(formData.get("email")?.toString() ?? "");
 
   if (!z.string().email().safeParse(email).success) {
-    return { success: false, error: "Invalid email address." };
+    return { success: false, error: "Please enter a valid email address.", field: "email" };
   }
 
   try {
     const supabase = await getConfiguredServerClient();
+    const result = await requestLoginCodeFlow(supabase.auth, email);
 
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false },
-    });
-
-    if (error) {
-      if (error.message.toLowerCase().includes("rate limit")) {
-        return { success: false, error: "Please wait before requesting another code." };
-      }
-
-      return { success: false, error: "Could not resend code. Please try again." };
+    if (result.ok === false) {
+      return { success: false, error: result.error };
     }
 
-    return { success: true, message: "A new code has been sent to your email." };
-  } catch {
-    return { success: false, error: "Authentication service is not configured yet." };
+    return {
+      success: true,
+      message: result.message,
+      email,
+      waitSeconds: result.waitSeconds,
+    };
+  } catch (error) {
+    logActionFailure("email sign-in request", error);
+    return { success: false, error: "We could not send a code. Please try again." };
   }
 }
 
@@ -341,18 +257,26 @@ export async function resetPasswordAction(
 
   try {
     const cookieStore = await cookies();
+    const supabase = await getConfiguredServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const secret = getPasswordRecoverySecret();
+
     if (
-      !isPasswordRecoveryMarker(
-        cookieStore.get(PASSWORD_RECOVERY_COOKIE)?.value,
-      )
+      !user ||
+      !secret ||
+      !verifyPasswordRecoveryMarker({
+        value: cookieStore.get(PASSWORD_RECOVERY_COOKIE)?.value,
+        userId: user.id,
+        secret,
+      })
     ) {
       return {
         success: false,
         error: "This password reset session is invalid or has expired. Request a new reset link.",
       };
     }
-
-    const supabase = await getConfiguredServerClient();
 
     const { error } = await supabase.auth.updateUser({
       password: parsed.data.password,
@@ -375,7 +299,8 @@ export async function logoutAction(): Promise<void> {
   const supabase = await createServerSupabaseClient();
 
   if (supabase) {
-    await supabase.auth.signOut();
+    // Sign out this browser only. Other devices stay signed in.
+    await supabase.auth.signOut({ scope: "local" });
   }
 
   cookieStore.delete(PASSWORD_RECOVERY_COOKIE);

@@ -17,6 +17,7 @@ interface VerifyOtpPageProps {
     email?: string;
     redirectTo?: string;
     next?: string;
+    wait?: string;
   }>;
 }
 
@@ -24,6 +25,10 @@ export default async function VerifyOtpPage({ searchParams }: VerifyOtpPageProps
   const params = await searchParams;
   const email = normalizeAuthEmail(params.email || "");
   const redirectTo = getSafeAuthRedirectPath(params.redirectTo ?? params.next);
+  // Only sets the countdown shown; the sign-in service enforces the real pause.
+  const wait = Number(params.wait);
+  const initialWaitSeconds =
+    Number.isInteger(wait) && wait >= 0 && wait <= 600 ? wait : 60;
 
   if (!email) {
     return (
@@ -46,7 +51,11 @@ export default async function VerifyOtpPage({ searchParams }: VerifyOtpPageProps
       title="Verify your sign-in"
       subtitle="Enter the six-digit code to continue."
     >
-      <OtpVerifyForm email={email} redirectTo={redirectTo} />
+      <OtpVerifyForm
+        email={email}
+        redirectTo={redirectTo}
+        initialWaitSeconds={initialWaitSeconds}
+      />
     </AuthPageShell>
   );
 }

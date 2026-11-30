@@ -4,7 +4,7 @@ export const GENERIC_VERIFICATION_ERROR = "Verification failed. Please try again
 export const INCORRECT_OTP_ERROR =
   "The verification code is incorrect. Please check the code and try again.";
 export const EXPIRED_OTP_ERROR =
-  "This verification code has expired. Request a new code and try again.";
+  "That code is incorrect or has expired. Check it, or request a new code.";
 export const LOCKED_OTP_ERROR =
   "Too many attempts. Please wait a few minutes before trying again.";
 
@@ -69,10 +69,27 @@ export function isValidOtpToken(value: string) {
   return /^\d{6}$/.test(value);
 }
 
+// Only a path on this site is allowed. Browsers drop tabs and newlines and read
+// a backslash as "/", so those can turn "/x" into another host.
+const UNSAFE_PATH_CHARACTERS = /[\u0000-\u001f\u007f\\]/;
+const REDIRECT_BASE = "https://pdfmantra.invalid";
+
 export function getSafeAuthRedirectPath(value: unknown): string {
   const rawValue = typeof value === "string" ? value.trim() : "";
 
-  if (!rawValue || !rawValue.startsWith("/") || rawValue.startsWith("//")) {
+  if (
+    !rawValue ||
+    !rawValue.startsWith("/") ||
+    rawValue.startsWith("//") ||
+    UNSAFE_PATH_CHARACTERS.test(rawValue)
+  ) {
+    return "/dashboard";
+  }
+
+  // Check the path the browser will really open, after "." and ".." are applied.
+  const url = new URL(rawValue, REDIRECT_BASE);
+
+  if (url.origin !== REDIRECT_BASE || url.pathname.startsWith("//")) {
     return "/dashboard";
   }
 
@@ -80,13 +97,13 @@ export function getSafeAuthRedirectPath(value: unknown): string {
 
   if (
     blockedPrefixes.some(
-      (prefix) => rawValue === prefix || rawValue.startsWith(`${prefix}/`),
+      (prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
     )
   ) {
     return "/dashboard";
   }
 
-  return rawValue;
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 function getErrorText(error: OtpErrorLike) {

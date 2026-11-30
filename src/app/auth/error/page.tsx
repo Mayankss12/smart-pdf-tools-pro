@@ -7,16 +7,27 @@ export const metadata: Metadata = {
   title: "Authentication Error — PDFMantra",
 };
 
+// Only these messages are ever shown. Text from the address bar is not displayed.
+const ERROR_MESSAGES: Record<string, string> = {
+  "link-invalid": "This sign-in link is not valid.",
+  "link-failed":
+    "This link did not work. It may have expired, been used already, or been opened in a different browser.",
+  "not-configured": "Sign-in is not available right now. Please try again later.",
+};
+
 interface AuthErrorPageProps {
   readonly searchParams: Promise<{ error?: string }>;
 }
 
 export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps) {
   const params = await searchParams;
-  const error = params.error || "An authentication error occurred.";
+  const message =
+    typeof params.error === "string" && Object.hasOwn(ERROR_MESSAGES, params.error)
+      ? ERROR_MESSAGES[params.error]
+      : "An authentication error occurred.";
 
   return (
-    <AuthPageShell title="Authentication error" subtitle={decodeURIComponent(error)}>
+    <AuthPageShell title="Authentication error" subtitle={message}>
       <div className="space-y-3">
         <Link
           href="/login"

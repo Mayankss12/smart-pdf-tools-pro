@@ -8,7 +8,8 @@ async function logout(request: NextRequest) {
   const supabase = await createServerSupabaseClient();
 
   if (supabase) {
-    await supabase.auth.signOut();
+    // Sign out this browser only. Other devices stay signed in.
+    await supabase.auth.signOut({ scope: "local" });
   }
 
   const response = NextResponse.redirect(new URL("/login", request.nextUrl.origin));
