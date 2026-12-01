@@ -24,6 +24,7 @@ const suites = [
   "homepage-smoke.mjs",
   "images-to-pdf-smoke.mjs",
   "launch-readiness.mjs",
+  "logout-redirect-smoke.mjs",
   "office-conversions-smoke.mjs",
   "page-scoped-object-controls-smoke.mjs",
   "phase-one-tools-smoke.mjs",
