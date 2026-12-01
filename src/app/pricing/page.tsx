@@ -2,6 +2,11 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, Sparkles } from "lucide-react";
 
 import { Header } from "@/components/Header";
+import {
+  ACCOUNT_EXPORT_ALLOWANCE,
+  EXPORT_BURST,
+  GUEST_EXPORT_ALLOWANCE,
+} from "@/lib/export-limits";
 
 const includedFeatures = [
   "Edit, annotate, fill, and visually sign PDFs",
@@ -62,6 +67,28 @@ export default function PricingPage() {
                     <span>{feature}</span>
                   </div>
                 ))}
+              </div>
+              <div className="mt-8 rounded-2xl border border-[var(--border-light)] p-4 sm:p-5">
+                <h3 className="display-font text-lg font-bold">Export limits</h3>
+                <ul className="mt-2 space-y-2 text-sm leading-6 text-[var(--text-secondary)]">
+                  <li>
+                    Without an account: {GUEST_EXPORT_ALLOWANCE.daily.limit} exports every{" "}
+                    {GUEST_EXPORT_ALLOWANCE.daily.windowHours} hours.
+                  </li>
+                  <li>
+                    With a free account: {ACCOUNT_EXPORT_ALLOWANCE.daily.limit} exports every{" "}
+                    {ACCOUNT_EXPORT_ALLOWANCE.daily.windowHours} hours.
+                  </li>
+                  <li>
+                    For both: after {EXPORT_BURST.limit} exports there is a break until{" "}
+                    {EXPORT_BURST.windowHours} hours after the first of them.
+                  </li>
+                  <li>
+                    People without an account who share one internet connection also share a
+                    higher limit.
+                  </li>
+                  <li>Opening and editing files is not limited. Only exporting is counted.</li>
+                </ul>
               </div>
               <Link href="/tools" className="btn-primary mt-8 w-full">
                 Browse available tools

@@ -10,7 +10,12 @@ import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
 import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
-export function SignupForm() {
+export function SignupForm({
+  onCreated,
+}: {
+  // Given when the form sits inside a window that must not leave the page.
+  readonly onCreated?: (email: string) => void;
+} = {}) {
   const router = useRouter();
 
   const [state, action, isPending] = useActionState<ActionResult | null, FormData>(
@@ -21,6 +26,10 @@ export function SignupForm() {
 
   useEffect(() => {
     if (state?.success) {
+      if (onCreated) {
+        onCreated(state.email ?? "");
+        return;
+      }
       router.push("/login?message=account-created");
       return;
     }
@@ -32,7 +41,7 @@ export function SignupForm() {
           ?.focus();
       });
     }
-  }, [state, router]);
+  }, [state, router, onCreated]);
 
   return (
     <form action={action} onSubmit={submit} className="space-y-3.5">

@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 
 import {
-  getCleanExportLimit,
   getEntitlementPlan,
   isUnlimitedPlan,
-  normalizeTier,
+  resolveExportTier,
   type UserTier,
 } from "@/lib/entitlements";
 import {
@@ -106,17 +105,8 @@ export async function GET(request: Request) {
       .eq("id", userId)
       .maybeSingle();
 
-    const normalizedTier = normalizeTier(profile?.tier ?? "free");
-    const tierExpired =
-      profile?.tier_expires_at &&
-      new Date(profile.tier_expires_at).getTime() <= Date.now();
-
-    const userTier: UserTier = tierExpired ? "free" : normalizedTier;
+    const { tier: userTier, cleanExportLimit } = resolveExportTier(profile);
     const plan = getEntitlementPlan(userTier);
-    const cleanExportLimit =
-      typeof profile?.daily_export_limit === "number"
-        ? profile.daily_export_limit
-        : getCleanExportLimit(userTier);
 
     if (isUnlimitedPlan(userTier)) {
       return createResponse(request, {
