@@ -192,7 +192,8 @@ export async function POST(request: NextRequest) {
   };
 
   try {
-    body = await request.json();
+    // "null" and other non-objects are valid JSON but not a request.
+    body = (await request.json()) ?? {};
   } catch {
     return jsonError(GENERIC_VERIFICATION_ERROR, 400);
   }

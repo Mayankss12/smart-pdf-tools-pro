@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useActionState,
+  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -15,13 +16,19 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-import { resendOtpAction, type ActionResult } from "@/app/actions/auth";
-
-const OTP_LENGTH = 6;
+import { requestLoginCodeAction, type ActionResult } from "@/app/actions/auth";
+import { getSafeAuthRedirectPath } from "@/lib/auth/otp-flow";
+import {
+  applyOtpInput,
+  emptyOtp,
+  OTP_INPUT_LENGTH as OTP_LENGTH,
+} from "@/lib/auth/otp-input";
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 interface OtpVerifyFormProps {
   readonly email: string;
   readonly redirectTo?: string;
+  readonly initialWaitSeconds: number;
 }
 
 type VerifyOtpApiResponse = {
@@ -29,10 +36,6 @@ type VerifyOtpApiResponse = {
   error?: string;
   redirectTo?: string;
 };
-
-function normalizeOtp(value: string) {
-  return value.replace(/\D/g, "").slice(0, OTP_LENGTH);
-}
 
 function maskEmail(email: string) {
   const [localPart = "", domain = ""] = email.split("@");
@@ -47,26 +50,6 @@ function maskEmail(email: string) {
   )}@${domain}`;
 }
 
-function getSafeRedirectPath(value: string | undefined): string {
-  const rawValue = value?.trim() ?? "";
-
-  if (!rawValue || !rawValue.startsWith("/") || rawValue.startsWith("//")) {
-    return "/dashboard";
-  }
-
-  const blockedPrefixes = ["/login", "/signup", "/logout", "/auth"];
-
-  if (
-    blockedPrefixes.some(
-      (prefix) => rawValue === prefix || rawValue.startsWith(`${prefix}/`),
-    )
-  ) {
-    return "/dashboard";
-  }
-
-  return rawValue;
-}
-
 async function parseVerifyOtpResponse(response: Response) {
   try {
     return (await response.json()) as VerifyOtpApiResponse;
@@ -78,11 +61,17 @@ async function parseVerifyOtpResponse(response: Response) {
   }
 }
 
-export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
+export function OtpVerifyForm({
+  email,
+  redirectTo,
+  initialWaitSeconds,
+}: OtpVerifyFormProps) {
   const router = useRouter();
-  const safeRedirectTo = getSafeRedirectPath(redirectTo);
+  const safeRedirectTo = getSafeAuthRedirectPath(redirectTo);
 
-  const [otp, setOtp] = useState("");
+  const [digits, setDigits] = useState(emptyOtp);
+  const otp = digits.join("");
+  const [secondsLeft, setSecondsLeft] = useState(initialWaitSeconds);
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
 
@@ -91,7 +80,21 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
   const [resendState, resendAction, isResending] = useActionState<
     ActionResult | null,
     FormData
-  >(resendOtpAction, null);
+  >(requestLoginCodeAction, null);
+  const submitResend = useFormSubmitWithoutReset(resendAction);
+
+  // Each accepted request starts a new pause before the next one.
+  const [handledResend, setHandledResend] = useState(resendState);
+  if (resendState !== handledResend) {
+    setHandledResend(resendState);
+    if (resendState?.success) setSecondsLeft(resendState.waitSeconds ?? 60);
+  }
+
+  useEffect(() => {
+    if (secondsLeft <= 0) return undefined;
+    const timer = window.setTimeout(() => setSecondsLeft((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [secondsLeft]);
 
   function focusDigit(index: number) {
     const safeIndex = Math.max(0, Math.min(index, OTP_LENGTH - 1));
@@ -99,51 +102,34 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
     inputRefs.current[safeIndex]?.select();
   }
 
-  function handleDigitChange(index: number, value: string) {
-    const cleanValue = normalizeOtp(value);
-
-    if (cleanValue.length > 1) {
-      setOtp(cleanValue);
-      setVerifyError(null);
-      focusDigit(cleanValue.length >= OTP_LENGTH ? OTP_LENGTH - 1 : cleanValue.length);
-      return;
-    }
-
-    const digits = Array.from(
-      { length: OTP_LENGTH },
-      (_, digitIndex) => otp[digitIndex] || "",
-    );
-
-    digits[index] = cleanValue;
-
-    const nextOtp = digits.join("").slice(0, OTP_LENGTH);
-
-    setOtp(nextOtp);
+  function enterDigits(index: number, value: string) {
+    const next = applyOtpInput(digits, index, value);
+    setDigits(next.digits);
     setVerifyError(null);
-
-    if (cleanValue && index < OTP_LENGTH - 1) {
-      focusDigit(index + 1);
-    }
+    if (next.digits[index] !== "" || value) focusDigit(next.focusIndex);
   }
 
-  function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
+  function handlePaste(
+    index: number,
+    event: React.ClipboardEvent<HTMLInputElement>,
+  ) {
     event.preventDefault();
-
-    const pastedOtp = normalizeOtp(event.clipboardData.getData("text"));
-
-    if (!pastedOtp) return;
-
-    setOtp(pastedOtp);
-    setVerifyError(null);
-    focusDigit(pastedOtp.length >= OTP_LENGTH ? OTP_LENGTH - 1 : pastedOtp.length);
+    const pasted = event.clipboardData.getData("text").replace(/\D/g, "");
+    if (pasted) enterDigits(index, pasted);
   }
 
   function handleKeyDown(
     index: number,
     event: React.KeyboardEvent<HTMLInputElement>,
   ) {
-    if (event.key === "Backspace" && !otp[index] && index > 0) {
+    if (event.key === "Backspace" && !digits[index] && index > 0) {
       focusDigit(index - 1);
+    }
+
+    // Retyping the digit already in the box fires no change event, so move on here.
+    if (digits[index] && event.key === digits[index]) {
+      event.preventDefault();
+      focusDigit(index + 1);
     }
 
     if (event.key === "ArrowLeft" && index > 0) {
@@ -161,6 +147,8 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
     event.preventDefault();
 
     if (otp.length !== OTP_LENGTH || isVerifying) return;
+
+    let signedIn = false;
 
     setIsVerifying(true);
     setVerifyError(null);
@@ -187,12 +175,14 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
         return;
       }
 
-      router.refresh();
+      signedIn = true;
       router.replace(payload.redirectTo || safeRedirectTo);
+      router.refresh();
     } catch {
       setVerifyError("Verification failed. Please try again.");
     } finally {
-      setIsVerifying(false);
+      // After success the button stays busy until the next page opens.
+      if (!signedIn) setIsVerifying(false);
     }
   }
 
@@ -210,10 +200,10 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
         </div>
         <div className="min-w-0">
           <p className="text-sm font-bold text-emerald-900">
-            Verification code sent to your email
+            Check your email for the code
           </p>
           <p className="mt-0.5 break-words text-xs leading-5 text-emerald-800">
-            {maskedEmail}
+            If an account exists for {maskedEmail}, a six-digit code is on its way.
           </p>
         </div>
       </div>
@@ -243,10 +233,11 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
                 inputMode="numeric"
                 autoComplete={index === 0 ? "one-time-code" : "off"}
                 maxLength={OTP_LENGTH}
-                value={otp[index] || ""}
-                onChange={(event) => handleDigitChange(index, event.target.value)}
+                value={digits[index]}
+                onChange={(event) => enterDigits(index, event.target.value)}
+                onFocus={(event) => event.target.select()}
                 onKeyDown={(event) => handleKeyDown(index, event)}
-                onPaste={handlePaste}
+                onPaste={(event) => handlePaste(index, event)}
                 disabled={isVerifying}
                 aria-invalid={verifyError ? "true" : undefined}
                 aria-label={`Verification code digit ${index + 1}`}
@@ -314,13 +305,14 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
 
         <form
           action={resendAction}
+          onSubmit={submitResend}
           className="flex items-center justify-center gap-2 text-sm"
         >
           <input type="hidden" name="email" value={email} />
           <span className="text-slate-500">Didn&apos;t receive it?</span>
           <button
             type="submit"
-            disabled={isResending || isVerifying}
+            disabled={isResending || isVerifying || secondsLeft > 0}
             className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 font-bold text-violet-700 outline-none transition hover:bg-violet-50 focus-visible:ring-4 focus-visible:ring-violet-200 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
           >
             <RefreshCw
@@ -332,7 +324,11 @@ export function OtpVerifyForm({ email, redirectTo }: OtpVerifyFormProps) {
               }
               size={14}
             />
-            {isResending ? "Sending" : "Resend code"}
+            {isResending
+              ? "Sending"
+              : secondsLeft > 0
+                ? `Resend in ${secondsLeft}s`
+                : "Resend code"}
           </button>
         </form>
       </div>

@@ -1,47 +1,21 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 
 import { resetPasswordAction, type ActionResult } from "@/app/actions/auth";
 import { AuthButton } from "./AuthButton";
 import { AuthInput } from "./AuthInput";
+import { useFormSubmitWithoutReset } from "./useFormSubmitWithoutReset";
 
 export function ResetPasswordForm() {
-  const router = useRouter();
   const [state, action, isPending] = useActionState<ActionResult | null, FormData>(
     resetPasswordAction,
     null,
   );
-
-  useEffect(() => {
-    if (state?.success) {
-      const timeout = window.setTimeout(() => {
-        router.push("/login?message=password-reset");
-      }, 1600);
-
-      return () => window.clearTimeout(timeout);
-    }
-
-    return undefined;
-  }, [state, router]);
-
-  if (state?.success) {
-    return (
-      <div className="space-y-3 text-center">
-        <div
-          role="status"
-          className="rounded-[14px] border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm font-medium leading-6 text-emerald-800"
-        >
-          {state.message}
-        </div>
-        <p className="text-xs text-[var(--text-muted)]">Redirecting to login...</p>
-      </div>
-    );
-  }
+  const submit = useFormSubmitWithoutReset(action);
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <AuthInput
         name="password"
         label="New password"

@@ -100,24 +100,31 @@ assert.match(
   sources.loginPage,
   /subtitle="Sign in to your account to continue\."/,
 );
-assert.match(sources.loginForm, /loginVerifyPasswordAction/);
+assert.match(sources.loginForm, /loginWithPasswordAction/);
+assert.match(sources.loginForm, /requestLoginCodeAction/);
 assert.match(sources.loginForm, /name="email"/);
 assert.match(sources.loginForm, /name="password"/);
 assert.match(sources.loginForm, /\/forgot-password/);
-assert.match(sources.loginForm, /Send verification code/);
+assert.match(sources.loginForm, /label="Sign in"/);
+assert.match(sources.loginForm, /Email me a code instead/);
+for (const form of ["signupForm", "loginForm", "forgotForm", "resetForm"]) {
+  assert.match(sources[form], /useFormSubmitWithoutReset/, `${form} must keep what was typed`);
+}
 assert.match(sources.loginForm, /\/login\/verify-otp\?/);
 
 assert.match(sources.otpPage, /title="Verify your sign-in"/);
 assert.match(sources.otpPage, /Enter the six-digit code to continue\./);
 assert.match(
   sources.otpForm,
-  /Verification code sent to your email/,
+  /Check your email for the code/,
 );
 assert.match(sources.otpForm, /maskEmail/);
 assert.match(sources.otpForm, /inputMode="numeric"/);
 assert.match(sources.otpForm, /one-time-code/);
 assert.match(sources.otpForm, /Verify & sign in/);
-assert.match(sources.otpForm, /resendOtpAction/);
+assert.match(sources.otpForm, /requestLoginCodeAction/);
+assert.match(sources.otpForm, /Resend in/);
+assert.match(sources.otpForm, /applyOtpInput/);
 assert.match(sources.otpForm, /\/api\/auth\/verify-otp/);
 assert.doesNotMatch(sources.otpForm, /5 minutes|five minutes/i);
 
@@ -145,15 +152,15 @@ assert.match(authUiSource, /role="status"/);
 
 for (const action of [
   "signupAction",
-  "loginVerifyPasswordAction",
-  "resendOtpAction",
+  "loginWithPasswordAction",
+  "requestLoginCodeAction",
   "forgotPasswordAction",
   "resetPasswordAction",
 ]) {
   assert.match(sources.actions, new RegExp(`export async function ${action}`));
 }
-assert.match(sources.actions, /signInWithPassword/);
-assert.match(sources.actions, /shouldCreateUser:\s*false/);
+assert.match(sources.actions, /signInWithPasswordFlow/);
+assert.match(sources.actions, /requestLoginCodeFlow/);
 assert.match(sources.actions, /getSafeAuthRedirectPath/);
 assert.match(sources.actions, /normalizeAuthEmail/);
 assert.match(sources.otpFlow, /rawValue\.startsWith\("\/\/"\)/);
