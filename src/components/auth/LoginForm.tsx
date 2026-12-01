@@ -35,8 +35,10 @@ export function LoginForm() {
   >(requestLoginCodeAction, null);
   // Only the answer to the most recent button press is shown.
   const [method, setMethod] = useState<"password" | "code">("password");
-  const state = method === "password" ? passwordState : codeState;
   const isPending = isSigningIn || isSendingCode;
+  // While a request runs, the previous answer is stale and stays hidden.
+  const latest = method === "password" ? passwordState : codeState;
+  const state = isPending ? null : latest;
 
   const formRef = useRef<HTMLFormElement>(null);
   const submitPassword = useFormSubmitWithoutReset(passwordAction);
@@ -142,7 +144,12 @@ export function LoginForm() {
         </div>
       ) : null}
 
-      <AuthButton isPending={isSigningIn} label="Sign in" pendingLabel="Signing in" />
+      <AuthButton
+        isPending={isSigningIn}
+        disabled={isSendingCode}
+        label="Sign in"
+        pendingLabel="Signing in"
+      />
 
       <div className="flex items-center gap-3 text-xs font-semibold text-slate-400">
         <span className="h-px flex-1 bg-slate-200" />

@@ -48,7 +48,9 @@ export async function signInWithPasswordFlow(
 
   if (error.status === 429) return { ok: false, error: TOO_MANY_ATTEMPTS };
 
-  if (error.status && error.status >= 500) {
+  // Anything but a 4xx answer (including status 0 for a network failure) is not
+  // a verdict on the password.
+  if (!error.status || error.status >= 500) {
     logAuthFailure("password", error);
     return { ok: false, error: "Sign-in is not responding. Please try again." };
   }
@@ -83,9 +85,9 @@ export async function requestLoginCodeFlow(
     return sent;
   }
 
-  // The provider's per-address pause: a code went out a moment ago.
-  const pause = /only request this (?:once every|after) (\d+) seconds?/.exec(message);
-  if (pause) return { ...sent, waitSeconds: Number(pause[1]) };
+  // The per-address pause only happens for real accounts, so it must look exactly
+  // like every other answer. The time left is deliberately not passed on.
+  if (/only request this (?:once every|after) \d+ seconds?/.test(message)) return sent;
 
   logAuthFailure("email code", error);
 

@@ -126,6 +126,12 @@ export function OtpVerifyForm({
       focusDigit(index - 1);
     }
 
+    // Retyping the digit already in the box fires no change event, so move on here.
+    if (digits[index] && event.key === digits[index]) {
+      event.preventDefault();
+      focusDigit(index + 1);
+    }
+
     if (event.key === "ArrowLeft" && index > 0) {
       event.preventDefault();
       focusDigit(index - 1);

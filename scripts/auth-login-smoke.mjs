@@ -92,7 +92,23 @@ const tooSoon = await requestLoginCodeFlow(
   fakeAuth({ otpError: { status: 429, code: "over_email_send_rate_limit", message: "For security purposes, you can only request this after 42 seconds." } }),
   "a@example.com",
 );
-assert.deepEqual(tooSoon, { ok: true, message: LOGIN_CODE_SENT_MESSAGE, waitSeconds: 42 });
+// Only a real account gets this pause, so its remaining time must not show.
+assert.deepEqual(tooSoon, sent);
+
+// auth-js reports a network failure as status 0: that is not a wrong password.
+for (const status of [0, 503, undefined]) {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    const offline = await signInWithPasswordFlow(
+      fakeAuth({ passwordError: { status, message: "fetch failed" } }),
+      { email: "a@example.com", password: "x" },
+    );
+    assert.match(offline.error, /not responding/, `status ${status}`);
+  } finally {
+    console.error = original;
+  }
+}
 
 const logged = [];
 const originalError = console.error;

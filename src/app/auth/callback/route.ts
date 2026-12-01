@@ -46,6 +46,8 @@ export async function GET(request: NextRequest) {
     const secret = getPasswordRecoverySecret();
 
     if (!secret || !data.user) {
+      // The link has already created a session; do not leave it signed in.
+      await supabase.auth.signOut({ scope: "local" });
       return NextResponse.redirect(`${origin}/auth/error?error=not-configured`);
     }
 
