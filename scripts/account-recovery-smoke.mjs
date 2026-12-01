@@ -44,6 +44,8 @@ assert.ok(
 assert.match(sources.logoutRoute, /signOut\(\{ scope: "local" \}\)/);
 assert.match(sources.authActions, /signOut\(\{ scope: "local" \}\)/);
 assert.match(sources.authActions, /cookieStore\.delete\(PASSWORD_RECOVERY_COOKIE\)/);
+// Success must leave from the server, or the page re-renders as "link expired".
+assert.match(sources.authActions, /redirect\("\/login\?message=password-reset"\)/);
 assert.match(sources.resetPage, /recoveryMarked/);
 assert.match(sources.resetPage, /supabase\.auth\.getUser/);
 assert.match(sources.resetPage, /Reset link expired/);

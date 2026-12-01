@@ -286,12 +286,17 @@ export async function resetPasswordAction(
       return { success: false, error: "Failed to update password. Your reset link may have expired." };
     }
 
+    // All sessions end here, on every device.
     await supabase.auth.signOut();
     cookieStore.delete(PASSWORD_RECOVERY_COOKIE);
-    return { success: true, message: "Password updated successfully. Please log in with your new password." };
-  } catch {
-    return { success: false, error: "Authentication service is not configured yet." };
+  } catch (error) {
+    logActionFailure("password reset", error);
+    return { success: false, error: "Unable to update the password right now. Please try again." };
   }
+
+  // Redirect from the server: with the session gone, this page would re-render as
+  // "Reset link expired" before the form could show that it worked.
+  redirect("/login?message=password-reset");
 }
 
 export async function logoutAction(): Promise<void> {
