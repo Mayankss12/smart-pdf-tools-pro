@@ -63,6 +63,34 @@ export function getExportDenialMessage(
   return "Export limit reached. Try again later.";
 }
 
+// Shown beside the editor's Export button, before any work is at stake.
+export function describeExportAllowance(
+  status: Pick<
+    RecordExportResult,
+    | "canExportClean"
+    | "isUnlimited"
+    | "burstRemaining"
+    | "cleanExportsRemaining"
+    | "nextExportAt"
+    | "burstResetsAt"
+    | "windowResetsAt"
+  >,
+  now: number = Date.now(),
+) {
+  if (status.isUnlimited) return null;
+
+  if (!status.canExportClean) {
+    const wait = formatCooldown(
+      status.nextExportAt ?? status.burstResetsAt ?? status.windowResetsAt,
+      now,
+    );
+    return wait ? `No exports left. Next in ${wait}` : "No exports left";
+  }
+
+  const left = Math.max(0, Math.min(status.burstRemaining, status.cleanExportsRemaining));
+  return `${left} export${left === 1 ? "" : "s"} left`;
+}
+
 export async function prepareEntitledExport<T>({
   prepare,
   recordExport,

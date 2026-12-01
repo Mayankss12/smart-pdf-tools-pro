@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "@/styles/tokens.css";
 import "./globals.css";
+import { ExportBlockedNotice } from "@/components/ExportBlockedNotice";
 import { ReliabilityTelemetry } from "@/components/ReliabilityTelemetry";
 import { getSiteUrl } from "@/lib/site-url";
 
@@ -91,6 +92,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] antialiased">
         <ReliabilityTelemetry />
         {children}
+        <ExportBlockedNotice />
         <Analytics />
         <SpeedInsights />
       </body>

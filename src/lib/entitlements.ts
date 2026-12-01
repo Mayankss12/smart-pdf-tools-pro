@@ -210,6 +210,34 @@ export function getCleanExportLimit(tier: string | null | undefined) {
   return getEntitlementPlan(tier).cleanExportLimit;
 }
 
+// The plan and daily limit that apply now. An expired paid plan must not keep
+// the large limit stored with it; a limit set on a free account stays.
+export function resolveExportTier(
+  profile:
+    | {
+        readonly tier?: string | null;
+        readonly tier_expires_at?: string | null;
+        readonly daily_export_limit?: number | null;
+      }
+    | null
+    | undefined,
+  now: number = Date.now(),
+): { tier: UserTier; cleanExportLimit: number } {
+  const stored = normalizeTier(profile?.tier ?? "free");
+  const expired = Boolean(
+    profile?.tier_expires_at && new Date(profile.tier_expires_at).getTime() <= now,
+  );
+  const lapsed = expired && stored !== "free";
+  const tier: UserTier = lapsed ? "free" : stored;
+  const override = profile?.daily_export_limit;
+
+  return {
+    tier,
+    cleanExportLimit:
+      !lapsed && typeof override === "number" ? override : getCleanExportLimit(tier),
+  };
+}
+
 function includesToolKey(keys: readonly string[], toolKey: string) {
   return keys.includes(toolKey);
 }

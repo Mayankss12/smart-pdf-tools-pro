@@ -34,6 +34,7 @@ type EditorTopBarProps = {
   readonly busyProgress?: number | null;
   readonly onOpenFile: () => void;
   readonly onExport?: () => void;
+  readonly exportHint?: string | null;
   readonly onToolAction: (toolId: EditorToolbarItemId) => void;
   readonly onUnavailableTool: (message: string) => void;
 };
@@ -146,6 +147,7 @@ export function EditorTopBar({
   busyProgress,
   onOpenFile,
   onExport,
+  exportHint,
   onToolAction,
   onUnavailableTool,
 }: EditorTopBarProps) {
@@ -331,8 +333,18 @@ export function EditorTopBar({
             </button>
           </div>
 
+          {exportHint ? (
+            <span
+              id="editor-export-hint"
+              className="max-w-[88px] text-right text-[10px] font-bold leading-tight text-slate-500 sm:max-w-none sm:text-xs"
+            >
+              {exportHint}
+            </span>
+          ) : null}
+
           <button
             type="button"
+            aria-describedby={exportHint ? "editor-export-hint" : undefined}
             onClick={onExport}
             disabled={!hasDocument}
             className="inline-flex h-9 items-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-black text-white shadow-sm transition hover:bg-violet-700 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-400"

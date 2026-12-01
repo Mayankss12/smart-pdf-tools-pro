@@ -7,6 +7,8 @@ import { getEntitlementPlan, type UserTier } from "@/lib/entitlements";
 import {
   EXPORT_BURST,
 } from "@/lib/export-limits";
+import { getExportDenialMessage } from "@/lib/export-entitlement";
+import { announceExportBlocked } from "@/lib/export-notice";
 import type { ExportStatusFields } from "@/lib/export-status";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
@@ -195,6 +197,14 @@ export function useEntitlement() {
           error: payload.error ?? null,
         }));
 
+        if (!payload.allowed) {
+          const asking = payload.identityType ? payload : { ...state.status, ...payload };
+          announceExportBlocked({
+            message: getExportDenialMessage(asking),
+            identityType: asking.identityType,
+          });
+        }
+
         return payload;
       } catch (error) {
         const message =
@@ -204,6 +214,8 @@ export function useEntitlement() {
           ...current,
           error: message,
         }));
+
+        announceExportBlocked({ message, identityType: state.status.identityType });
 
         return {
           ...state.status,

@@ -7,10 +7,9 @@ import {
   isVerifiedAnonymousIdentity,
 } from "@/lib/api-security";
 import {
-  getCleanExportLimit,
   getEntitlementPlan,
   isUnlimitedPlan,
-  normalizeTier,
+  resolveExportTier,
   type UserTier,
 } from "@/lib/entitlements";
 import {
@@ -90,17 +89,8 @@ async function getUserTierAndLimit(userId: string) {
     .eq("id", userId)
     .maybeSingle();
 
-  const normalizedTier = normalizeTier(profile?.tier ?? "free");
-  const tierExpired =
-    profile?.tier_expires_at &&
-    new Date(profile.tier_expires_at).getTime() <= Date.now();
-
-  const tier = tierExpired ? "free" : normalizedTier;
   // profiles.daily_export_limit is the per-user override: clean exports per 24 hours.
-  const cleanExportLimit =
-    typeof profile?.daily_export_limit === "number"
-      ? profile.daily_export_limit
-      : getCleanExportLimit(tier);
+  const { tier, cleanExportLimit } = resolveExportTier(profile);
 
   return {
     tier,

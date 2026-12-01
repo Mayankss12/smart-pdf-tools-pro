@@ -5,6 +5,7 @@ import { Download, Files, GitMerge, Loader2, Trash2, Upload } from "lucide-react
 
 import { Header } from "@/components/Header";
 import { useEntitlement } from "@/hooks/useEntitlement";
+import { getExportDenialMessage } from "@/lib/export-entitlement";
 import { createZipBlob } from "@/lib/browser-zip";
 import { readValidatedPdfBytes } from "@/lib/pdf-document-safety";
 import { downloadBlob, formatFileSize, safeFileBaseName, validatePdfFile } from "@/lib/pdf-engine";
@@ -62,8 +63,6 @@ export function BatchWorkflowToolClient() {
     if (tab === "workflow" && !workflow.length) { setError(true); setStatus("Select at least one workflow step."); return; }
     setBusy(true); setError(false); setProgress(2);
     try {
-      const entitlement = await recordExport({ toolKey: tab === "batch" ? "batch-processing" : "workflow-chaining", exportKind: "clean" });
-      if (!entitlement.allowed) throw new Error(entitlement.error || "Your current plan does not include this operation.");
       const outputs: Array<{ name: string; data: Uint8Array }> = [];
       for (let fileIndex = 0; fileIndex < files.length; fileIndex += 1) {
         const file = files[fileIndex];
@@ -77,6 +76,9 @@ export function BatchWorkflowToolClient() {
         }
         outputs.push({ name: `${safeFileBaseName(file.name)}-${tab === "batch" ? batchOperation : "workflow"}.pdf`, data: bytes });
       }
+      // Counted only after every file processed, so a failure costs nothing.
+      const entitlement = await recordExport({ toolKey: tab === "batch" ? "batch-processing" : "workflow-chaining", exportKind: "clean" });
+      if (!entitlement.allowed) throw new Error(getExportDenialMessage(entitlement));
       if (outputs.length === 1) downloadBlob(new Blob([outputs[0].data as BlobPart], { type: "application/pdf" }), outputs[0].name);
       else downloadBlob(await createZipBlob(outputs.map((output) => ({ fileName: output.name, blob: new Blob([output.data as BlobPart], { type: "application/pdf" }) }))), `pdfmantra-${batchOperation}-batch.zip`);
       setProgress(100); setStatus(`${outputs.length} processed file${outputs.length === 1 ? "" : "s"} downloaded.`);

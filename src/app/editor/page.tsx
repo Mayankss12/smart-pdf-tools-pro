@@ -5,6 +5,10 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useEntitlement } from "@/hooks/useEntitlement";
+import {
+  describeExportAllowance,
+  prepareEntitledExport,
+} from "@/lib/export-entitlement";
 import { trackEditorEvent } from "@/lib/editor/editor-analytics";
 import {
   getDefaultEditorCapabilities,
@@ -434,7 +438,11 @@ export default function EditorPage() {
       editor.setActiveTool("select");
       void previousDocument?.destroy();
 
-      setStatusMessage(`Ready: ${file.name}`);
+      setStatusMessage(
+        entitlement.canExportClean
+          ? `Ready: ${file.name}`
+          : `Ready: ${file.name}. You can edit now; ${describeExportAllowance(entitlement)?.toLowerCase()}.`,
+      );
     } catch (error) {
       if (loadGenerationRef.current !== loadGeneration) return;
 
@@ -477,17 +485,26 @@ export default function EditorPage() {
       editor.markSaving();
       setStatusMessage("Exporting edited PDF...");
 
-      const editedBytes = await exportEditorPdfBytes({
-        fileBytes,
-        objects: editor.objects,
-        ocrPages,
+      // The file is built first, so a failed build never uses up an export.
+      const exportFile = editor.file;
+      const prepared = await prepareEntitledExport({
+        toolKey: "editor",
+        recordExport: entitlement.recordExport,
+        prepare: () =>
+          exportEditorPdfBytes({ fileBytes, objects: editor.objects, ocrPages }),
       });
 
-      const blob = new Blob([new Uint8Array(editedBytes).buffer], {
+      if (!prepared.allowed) {
+        editor.markChanged(0);
+        setStatusMessage(`${prepared.message} Your edits are still here.`);
+        return;
+      }
+
+      const blob = new Blob([new Uint8Array(prepared.output).buffer], {
         type: "application/pdf",
       });
 
-      downloadBlob(blob, safeEditedName(editor.file.name));
+      downloadBlob(blob, safeEditedName(exportFile.name));
 
       editor.markSaved();
       trackEditorEvent({
@@ -872,6 +889,7 @@ export default function EditorPage() {
         busyProgress={smartActivity?.progress ?? null}
         onOpenFile={openFilePicker}
         onExport={exportEditedPdf}
+        exportHint={entitlement.loading || entitlement.error ? null : describeExportAllowance(entitlement)}
         onToolAction={handleToolAction}
         onUnavailableTool={handleUnavailableTool}
       />

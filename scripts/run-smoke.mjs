@@ -16,6 +16,7 @@ const suites = [
   "editor-link-smoke.mjs",
   "existing-text-edit-smoke.mjs",
   "export-entitlement-smoke.mjs",
+  "export-notice-smoke.mjs",
   "export-windows-smoke.mjs",
   "health-usage-table-smoke.mjs",
   "fill-sign-media-aspect-smoke.mjs",

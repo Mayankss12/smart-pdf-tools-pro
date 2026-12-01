@@ -135,7 +135,7 @@ export async function signupAction(
       return { success: false, error: "Unable to create account. Please try again." };
     }
 
-    return { success: true, message: "Account created successfully. Please log in." };
+    return { success: true, message: "Account created successfully. Please log in.", email };
   } catch {
     return { success: false, error: "Authentication service is not configured yet." };
   }
@@ -166,6 +166,11 @@ export async function loginWithPasswordAction(
 
     if (result.ok === false) {
       return { success: false, error: result.error };
+    }
+
+    // Signing in from the export window: redirecting would drop unsaved work.
+    if (formData.get("stayOnPage") === "1") {
+      return { success: true, email: normalizeAuthEmail(parsed.data.email) };
     }
 
     revalidatePath("/", "layout");
